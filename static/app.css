@@ -173,3 +173,12 @@ input[type=range] { accent-color: var(--verde); }
 footer { text-align: center; font-size: .78rem; color: var(--suave); padding: 18px; border-top: 1px solid var(--linea); background: #fff; }
 
 .cargando { position: relative; pointer-events: none; opacity: .6; }
+
+/* ---------- historial ---------- */
+.guardar-historial { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid var(--linea); font-size: .88rem; }
+.guardar-historial label { display: inline-flex; align-items: center; gap: 6px; }
+input[type=text], input[type=date] { font: inherit; font-size: .88rem; padding: 6px 8px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; }
+#parcela-web { width: 240px; }
+#h-tabla td:nth-child(4) { font-weight: 600; }
+#h-tabla .dudoso { color: var(--suave); font-weight: 400; }

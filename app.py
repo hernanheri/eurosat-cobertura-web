@@ -10,6 +10,9 @@ TensorFlow Lite exportados desde el notebook:
                               → bandas B4, B5, B6, B7, B8 y NDVI de Sentinel-2. Solo se evalúa en Colab
                                 y en esta app web (el mapa satelital del teléfono solo trae RGB).
 
+Rutas que piden los lineamientos (Fase 5): POST /predecir, POST /resultados, GET /resultados, GET /salud.
+Las rutas /api/... sirven a las pestañas extra de la página (evaluar lotes, mapa por celdas, comparar).
+
 Ejecutar:  uvicorn app:app --reload        →  http://127.0.0.1:8000
 """
 import base64
@@ -27,6 +30,9 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, Field
+
+import historial
 
 try:                                    # intérprete ligero (sin instalar TensorFlow completo)
     from ai_edge_litert.interpreter import Interpreter
@@ -481,6 +487,94 @@ def recargar():
     """Vuelve a leer modelos/ (por ejemplo, después de copiar un modelo nuevo desde Colab)."""
     cargar_todo()
     return info()
+
+
+# ====================================================================== rutas de los lineamientos (Fase 5)
+
+class Diagnostico(BaseModel):
+    """Un diagnóstico que envía el teléfono (o la vista Diagnóstico de la web)."""
+    id: str | None = Field(None, description="Lo genera el teléfono; evita duplicados en el envío diferido")
+    fecha: str | None = Field(None, description="Cuándo se clasificó, ISO 8601 (puede ser antes del envío)")
+    dispositivo: str | None = None
+    parcela: str | None = None
+    clase: str
+    clase_es: str | None = None
+    probabilidad: float = Field(..., ge=0, le=1)
+    concluyente: bool | None = None
+    modelo: str | None = None
+    ms: float | None = Field(None, description="Tiempo de inferencia en el teléfono, en milisegundos")
+    origen: str | None = Field(None, description="mapa, galería, ejemplo…")
+    lat: float | None = None
+    lon: float | None = None
+
+
+@app.get("/salud", tags=["lineamientos"])
+def salud():
+    """Estado del servicio: si los modelos están cargados y cuántos diagnósticos hay guardados."""
+    rgb = PERFILES["rgb"]
+    return {"estado": "ok" if rgb.listo else "sin modelo", "version": app.version,
+            "hora": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "modelos": {k: {"listo": p.listo, "nombre": p.config.get("nombre") if p.listo else None,
+                            "error": p.error} for k, p in PERFILES.items()},
+            "diagnosticos_guardados": len(historial.listar(limite=100000))}
+
+
+@app.post("/predecir", tags=["lineamientos"])
+async def predecir(archivo: UploadFile = File(...), umbral: float | None = Form(None),
+                   perfil_: str = Form("rgb", alias="perfil"), parcela: str | None = Form(None),
+                   guardar: bool = Form(False)):
+    """Recibe una imagen y devuelve la clase, su probabilidad y "No concluyente" si no supera el umbral.
+    Con guardar=true la anota en el historial (como si la enviara un teléfono)."""
+    t0 = time.perf_counter()
+    p = perfil(perfil_)
+    if not p.listo:
+        raise HTTPException(503, f"El modelo {NOMBRE_PERFIL[p.clave]} no está cargado: {p.error}")
+    m = leer_muestra(await archivo.read(), archivo.filename or "").cuadrada()
+    if p.clave == "ms" and m.bandas is None:
+        raise HTTPException(400, "El modelo multiespectral necesita un GeoTIFF de 13 bandas (EuroSAT_MS).")
+    u = p.umbral(umbral)
+    x = preparar(p, [m])
+    t1 = time.perf_counter()
+    prob = p.modelo().predecir(x)[0]
+    t2 = time.perf_counter()
+    r = resultado(p, prob, u)
+    salida = {"diagnostico": r["clase_es"] if r["concluyente"] else "No concluyente",
+              "clase": r["clase"], "clase_es": r["clase_es"], "probabilidad": r["confianza"],
+              "concluyente": r["concluyente"], "umbral": u, "perfil": p.clave, "modelo": p.config["modelo"],
+              "ms_inferencia": round((t2 - t1) * 1000, 2), "ms_total": round((time.perf_counter() - t0) * 1000, 2),
+              "probabilidades": r["probabilidades"]}
+    if guardar:
+        historial.guardar([{"dispositivo": "web", "parcela": parcela, "clase": r["clase"], "clase_es": r["clase_es"],
+                            "probabilidad": r["confianza"], "concluyente": r["concluyente"],
+                            "modelo": p.config["modelo"], "ms": salida["ms_inferencia"],
+                            "origen": archivo.filename}])
+    return salida
+
+
+@app.post("/resultados", tags=["lineamientos"])
+def recibir_resultados(datos: Diagnostico | list[Diagnostico]):
+    """Recibe uno o varios diagnósticos de los teléfonos. Los repetidos (mismo id) se ignoran,
+    así el teléfono puede reenviar sin miedo lo que guardó mientras estaba sin red."""
+    lista = datos if isinstance(datos, list) else [datos]
+    if len(lista) > 1000:
+        raise HTTPException(413, "Máximo 1000 diagnósticos por envío.")
+    nuevos, repetidos = historial.guardar([d.model_dump() for d in lista])
+    return {"guardados": nuevos, "repetidos": repetidos}
+
+
+@app.get("/resultados", tags=["lineamientos"])
+def ver_resultados(parcela: str | None = None, dispositivo: str | None = None,
+                   desde: str | None = None, hasta: str | None = None, limite: int = 500):
+    """Historial de todos los teléfonos, del más reciente al más antiguo. Fechas: AAAA-MM-DD."""
+    filas = historial.listar(parcela, dispositivo, desde, hasta, max(1, min(limite, 5000)))
+    resumen = {}
+    for f in filas:
+        k = f["clase_es"] if f["concluyente"] is not False else "No concluyente"
+        resumen[k] = resumen.get(k, 0) + 1
+    return {"total": len(filas), "resumen": resumen,
+            "dispositivos": sorted({f["dispositivo"] for f in filas if f["dispositivo"]}),
+            "parcelas": sorted({f["parcela"] for f in filas if f["parcela"]}),
+            "resultados": filas}
 
 
 @app.exception_handler(HTTPException)

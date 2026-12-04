@@ -39,6 +39,7 @@ function aviso(texto, error = false) {
 $$(".pestanas button").forEach(b => b.addEventListener("click", () => {
   $$(".pestanas button").forEach(x => x.classList.toggle("activa", x === b));
   $$(".pestana").forEach(p => p.classList.toggle("activa", p.id === "p-" + b.dataset.pestana));
+  if (b.dataset.pestana === "historial") cargarHistorial();
 }));
 
 // ---------------------------------------------------------------- información de los modelos
@@ -193,6 +194,11 @@ function pintarResultado(r, archivo) {
     ac.textContent = r.coinciden ? "Los modelos RGB y multiespectral coinciden en la clase."
       : "Los modelos RGB y multiespectral dan clases distintas: revisa las probabilidades y el NDVI.";
   }
+
+  ultimoRgb = r.resultados.find(x => x.perfil === "rgb") || r.resultados[0];
+  ultimoArchivo = archivo.name;
+  $("#txt-guardado").textContent = "";
+  $("#btn-guardar-historial").disabled = false;
 
   // Botones para comparar normal contra cuantizado
   const acc = $("#acciones-comparar"); acc.innerHTML = ""; $("#comparacion").innerHTML = "";
@@ -435,6 +441,90 @@ lienzo.addEventListener("mousemove", e => {
   tip.classList.remove("oculto");
 });
 lienzo.addEventListener("mouseleave", () => $("#tooltip").classList.add("oculto"));
+
+// ---------------------------------------------------------------- historial (POST/GET /resultados)
+let ultimoRgb = null, ultimoArchivo = null, filasHistorial = [];
+
+$("#btn-guardar-historial").addEventListener("click", async () => {
+  if (!ultimoRgb) return;
+  const d = {
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), fecha: new Date().toISOString(),
+    dispositivo: "web", parcela: $("#parcela-web").value.trim() || null, clase: ultimoRgb.clase,
+    clase_es: ultimoRgb.clase_es, probabilidad: ultimoRgb.confianza, concluyente: ultimoRgb.concluyente,
+    modelo: ultimoRgb.modelo, ms: ultimoRgb.ms, origen: ultimoArchivo,
+  };
+  try {
+    const r = await fetch("/resultados", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+    if (!r.ok) throw new Error((await r.json()).error || `Error ${r.status}`);
+    $("#txt-guardado").textContent = "Guardado en el historial.";
+    $("#btn-guardar-historial").disabled = true;
+  } catch (e) { aviso(e.message, true); }
+});
+
+const fechaLocal = iso => {
+  const d = new Date(iso);
+  return isNaN(d) ? iso : d.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+};
+
+async function cargarHistorial() {
+  const q = new URLSearchParams();
+  for (const [k, id] of [["parcela", "#h-parcela"], ["dispositivo", "#h-dispositivo"], ["desde", "#h-desde"], ["hasta", "#h-hasta"]])
+    if ($(id).value) q.set(k, $(id).value);
+  let r;
+  try { r = await api("/resultados?" + q); } catch (e) { return aviso(e.message, true); }
+  filasHistorial = r.resultados;
+
+  const sel = $("#h-dispositivo"), actual = sel.value;
+  const disp = new Set([...[...sel.options].map(o => o.value).filter(Boolean), ...r.dispositivos]);
+  sel.replaceChildren(el("option", { value: "" }, "todos"), ...[...disp].sort().map(d => el("option", { value: d }, d)));
+  sel.value = actual;
+
+  const dudosos = r.resultados.filter(f => f.concluyente === false).length;
+  $("#h-kpis").replaceChildren(
+    ...[[r.total, "diagnósticos"], [r.dispositivos.length, "teléfonos"], [r.parcelas.length, "parcelas"],
+      [r.total ? pct(dudosos / r.total, 0) : "—", "no concluyentes"]]
+      .map(([v, t]) => el("div", { class: "kpi" }, el("div", { class: "v" }, String(v)), el("div", { class: "t" }, t))));
+
+  const colores = Object.fromEntries((INFO?.perfiles.rgb.clases || []).map(c => [c.clase_es, c.color]));
+  const res = Object.entries(r.resumen).sort((a, b) => b[1] - a[1]);
+  $("#h-resumen").replaceChildren(...res.map(([k, n]) => el("li", {}, el("span", {}, k),
+    el("div", { class: "pista" }, el("div", { style: `width:${(n / r.total * 100).toFixed(1)}%;background:${colores[k] || "#C9CEC8"}` })),
+    el("span", { class: "pct" }, String(n)))));
+
+  const porParcela = {};
+  for (const f of r.resultados) {
+    const p = f.parcela || "(sin parcela)", dx = f.concluyente === false ? "No concluyente" : f.clase_es;
+    (porParcela[p] ||= {}); porParcela[p][dx] = (porParcela[p][dx] || 0) + 1;
+  }
+  $("#h-parcelas").replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", {}, "Parcela"), el("th", {}, "Diagnóstico más frecuente"), el("th", { class: "num" }, "n"))),
+    el("tbody", {}, Object.entries(porParcela).map(([p, c]) => {
+      const n = Object.values(c).reduce((a, b) => a + b, 0), top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+      return el("tr", {}, el("td", {}, p), el("td", {}, `${top[0]} (${top[1]} de ${n})`), el("td", { class: "num" }, String(n)));
+    })));
+
+  $("#h-tabla tbody").replaceChildren(...r.resultados.map(f => el("tr", {},
+    el("td", {}, fechaLocal(f.fecha)), el("td", {}, f.dispositivo || "—"), el("td", {}, f.parcela || "—"),
+    el("td", {}, f.concluyente === false ? el("span", { class: "dudoso" }, `No concluyente (${f.clase_es || f.clase})`)
+      : el("span", {}, el("span", { class: "punto", style: `background:${colores[f.clase_es] || "#999"}` }), f.clase_es || f.clase)),
+    el("td", { class: "num" }, pct(f.probabilidad)), el("td", {}, f.modelo || "—"),
+    el("td", { class: "num" }, f.ms != null ? f.ms.toFixed(1) : "—"), el("td", {}, f.origen || "—"))));
+  $("#h-vacio").classList.toggle("oculto", r.total > 0);
+  $("#h-csv").disabled = !r.total;
+}
+
+$("#h-actualizar").addEventListener("click", cargarHistorial);
+for (const id of ["#h-dispositivo", "#h-desde", "#h-hasta"]) $(id).addEventListener("change", cargarHistorial);
+$("#h-parcela").addEventListener("input", () => { clearTimeout(cargarHistorial.t); cargarHistorial.t = setTimeout(cargarHistorial, 300); });
+setInterval(() => { if ($("#p-historial").classList.contains("activa") && !document.hidden) cargarHistorial(); }, 10000);
+
+$("#h-csv").addEventListener("click", () => {
+  const cols = ["fecha", "dispositivo", "parcela", "clase", "clase_es", "probabilidad", "concluyente", "modelo", "ms", "origen", "lat", "lon"];
+  const esc = v => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const csv = [cols.join(","), ...filasHistorial.map(f => cols.map(c => esc(f[c])).join(","))].join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })), download: "historial.csv" });
+  a.click();
+});
 
 // ---------------------------------------------------------------- inicio
 cargarInfo().then(cargarEjemplos).catch(e => aviso("No se pudo conectar con el servidor: " + e.message, true));

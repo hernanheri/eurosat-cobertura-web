@@ -23,7 +23,8 @@
 </header>
 
 <nav class="pestanas" role="tablist">
-  <button class="activa" data-pestana="clasificar" role="tab">Clasificar</button>
+  <button class="activa" data-pestana="clasificar" role="tab">Diagnóstico</button>
+  <button data-pestana="historial" role="tab">Historial</button>
   <button data-pestana="evaluar" role="tab">Evaluar modelos</button>
   <button data-pestana="mosaico" role="tab">Mapa por celdas</button>
   <button data-pestana="modelo" role="tab">Sobre los modelos</button>
@@ -71,8 +72,45 @@
           <div id="acuerdo" class="acuerdo oculto"></div>
           <div class="acciones" id="acciones-comparar"></div>
           <div id="comparacion"></div>
+          <div class="guardar-historial" id="guardar-historial">
+            <label>Parcela <input type="text" id="parcela-web" placeholder="p. ej. Ejido La Lima, parcela 3" maxlength="80"></label>
+            <button class="primario" id="btn-guardar-historial">Guardar en historial</button>
+            <span class="nota" id="txt-guardado"></span>
+          </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ HISTORIAL ============ -->
+  <section id="p-historial" class="pestana">
+    <div class="tarjeta">
+      <h2>Historial de diagnósticos</h2>
+      <p class="nota">Diagnósticos que envían los teléfonos a <code>POST /resultados</code> (y los guardados desde
+        la vista Diagnóstico). Si un teléfono clasificó sin red, los manda cuando vuelve a conectarse; la fecha es la
+        de cuando se clasificó. Se actualiza solo cada 10 s.</p>
+      <div class="fila-controles">
+        <label>Parcela <input type="text" id="h-parcela" placeholder="buscar…" maxlength="80"></label>
+        <label>Teléfono <select id="h-dispositivo"><option value="">todos</option></select></label>
+        <label>Desde <input type="date" id="h-desde"></label>
+        <label>Hasta <input type="date" id="h-hasta"></label>
+        <button id="h-actualizar" class="secundario">Actualizar</button>
+        <button id="h-csv" class="secundario" disabled>Descargar CSV</button>
+      </div>
+      <div class="kpis" id="h-kpis"></div>
+      <div class="rejilla-2 ajustada">
+        <div><h3>Por diagnóstico</h3><ol class="barras" id="h-resumen"></ol></div>
+        <div><h3>Por parcela</h3><table class="tabla" id="h-parcelas"></table></div>
+      </div>
+      <h3>Detalle</h3>
+      <div class="tabla-caja alta">
+        <table class="tabla" id="h-tabla">
+          <thead><tr><th>Fecha</th><th>Teléfono</th><th>Parcela</th><th>Diagnóstico</th><th class="num">Probabilidad</th>
+            <th>Modelo</th><th class="num">ms</th><th>Origen</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="h-vacio" class="nota">Todavía no hay diagnósticos.</p>
     </div>
   </section>
 

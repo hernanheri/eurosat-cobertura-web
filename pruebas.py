@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """Pruebas de la API. Uso:  .venv/bin/python pruebas.py   (necesita modelos/ y ejemplos/)"""
 import io
+import os
 import pathlib
 import sys
+import tempfile
+
+os.environ["CARPETA_DATOS"] = tempfile.mkdtemp()   # historial de prueba, no el real
 
 import numpy as np
 from fastapi.testclient import TestClient
@@ -96,6 +100,34 @@ arr = np.concatenate([np.concatenate([tifffile.imread(t) for t in tifs[i:i + 2]]
 b = io.BytesIO(); tifffile.imwrite(b, arr)
 r = c.post("/api/mosaico", files={"archivo": ("m.tif", b.getvalue())}, data={"perfil": "ms"})
 prueba("multiespectral: 2×2 celdas", r.status_code == 200 and r.json()["columnas"] == 2, r.text[:200])
+
+print("Rutas de los lineamientos (Fase 5)")
+r = c.get("/salud").json()
+prueba("GET /salud", r["estado"] == "ok" and r["modelos"]["rgb"]["listo"], r)
+r = c.post("/predecir", files=subir(jpgs[0]))
+j = r.json()
+prueba("POST /predecir: clase, probabilidad y diagnóstico", r.status_code == 200 and {"clase", "probabilidad", "diagnostico", "concluyente"} <= j.keys(), r.text[:200])
+j2 = c.post("/predecir", files=subir(jpgs[0]), data={"umbral": "0.999"}).json()
+prueba("POST /predecir con umbral 0.999 → No concluyente", j2["diagnostico"] == "No concluyente")
+j3 = c.post("/predecir", files=subir(tifs[0]), data={"perfil": "ms"}).json()
+prueba("POST /predecir multiespectral", j3.get("perfil") == "ms", j3)
+prueba("POST /predecir JPG con perfil ms → 400", c.post("/predecir", files=subir(jpgs[0]), data={"perfil": "ms"}).status_code == 400)
+uno = {"id": "tel-1", "fecha": "2026-12-01T10:00:00", "dispositivo": "S8", "parcela": "La Lima 3",
+       "clase": "AnnualCrop", "clase_es": "Cultivo anual", "probabilidad": 0.91, "concluyente": True, "ms": 4.8}
+r = c.post("/resultados", json=uno).json()
+prueba("POST /resultados uno", r == {"guardados": 1, "repetidos": 0}, r)
+lote = [uno, {**uno, "id": "tel-2", "fecha": "2026-12-02T09:00:00", "clase": "Forest", "clase_es": "Bosque",
+              "probabilidad": 0.4, "concluyente": False}]
+r = c.post("/resultados", json=lote).json()
+prueba("POST /resultados lote diferido: el repetido no se duplica", r == {"guardados": 1, "repetidos": 1}, r)
+prueba("POST /resultados probabilidad inválida → 422", c.post("/resultados", json={**uno, "probabilidad": 3}).status_code == 422)
+c.post("/predecir", files=subir(jpgs[1]), data={"guardar": "true", "parcela": "Web 1"})
+r = c.get("/resultados").json()
+prueba("GET /resultados: 3, el más reciente primero", r["total"] == 3 and r["resultados"][0]["dispositivo"] == "web", r["total"])
+prueba("GET /resultados: resumen cuenta no concluyentes", r["resumen"].get("No concluyente") == 1, r["resumen"])
+r = c.get("/resultados", params={"parcela": "lima", "desde": "2026-12-02"}).json()
+prueba("GET /resultados con filtros de parcela y fecha", r["total"] == 1 and r["resultados"][0]["id"] == "tel-2", r["total"])
+prueba("página con Historial", "p-historial" in c.get("/").text)
 
 print("Errores en español")
 r = c.post("/api/clasificar", files={"archivo": ("x.txt", b"hola")})
