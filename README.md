@@ -23,7 +23,7 @@ Proyecto integrador · Tema 5 · TecNM. Aplicación web que usa los modelos expo
 
 > App móvil (Android, modelo RGB): <https://github.com/hernanheri/eurosat-cobertura-app>
 >
-> En línea (Render): **URL_DE_RENDER**
+> En línea (Render): <https://eurosat-cobertura-web.onrender.com>
 
 ## Cómo correrla con Docker (contenedor)
 
