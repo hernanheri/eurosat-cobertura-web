@@ -1,0 +1,58 @@
+{
+  "modelo": "modelo_ms.tflite",
+  "modelos_comparar": [
+    "modelo_ms.tflite",
+    "modelo_ms_q.tflite"
+  ],
+  "nombre": "CNN multiespectral EuroSAT (B4, B5, B6, B7, B8 + NDVI) · PRUEBA LOCAL",
+  "clases": [
+    "AnnualCrop",
+    "Forest",
+    "HerbaceousVegetation",
+    "Highway",
+    "Industrial",
+    "Pasture",
+    "PermanentCrop",
+    "Residential",
+    "River",
+    "SeaLake"
+  ],
+  "clases_es": [
+    "Cultivo anual",
+    "Bosque",
+    "Vegetación herbácea",
+    "Carretera",
+    "Industrial",
+    "Pastizal",
+    "Cultivo permanente",
+    "Residencial",
+    "Río",
+    "Mar o lago"
+  ],
+  "tam_imagen": 64,
+  "media": 0.0,
+  "desviacion": 1.0,
+  "umbral": 0.7,
+  "metricas": {
+    "exactitud_prueba": 0.5778,
+    "nota": "modelo de prueba entrenado fuera de Colab"
+  },
+  "bandas": [
+    "B04",
+    "B05",
+    "B06",
+    "B07",
+    "B08"
+  ],
+  "indices_bandas": [
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "ndvi": {
+    "nir": 7,
+    "rojo": 3
+  }
+}

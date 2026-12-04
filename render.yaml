@@ -1,0 +1,9 @@
+# Blueprint de Render: New + → Blueprint → elegir este repositorio
+services:
+  - type: web
+    name: eurosat-cobertura-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/info
+    autoDeploy: true

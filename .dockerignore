@@ -1,0 +1,9 @@
+.venv
+__pycache__
+*.pyc
+.git
+notebook
+pruebas.py
+*.md
+Dockerfile
+render.yaml

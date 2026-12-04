@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EuroSAT · Cobertura del suelo</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231F6B3A'/><path d='M6 22h20M6 16h20M6 10h20' stroke='%23E3A72F' stroke-width='3'/></svg>">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1F6B3A"/><path d="M6 22h20M6 16h20M6 10h20" stroke="#E3A72F" stroke-width="3"/></svg>
+    <div>
+      <h1>Cobertura del suelo con IA</h1>
+      <p>Proyecto integrador · Tema 5 · Imágenes Sentinel-2 (EuroSAT) · TecNM</p>
+    </div>
+  </div>
+  <div class="estados">
+    <span id="estado-rgb" class="pastilla">RGB…</span>
+    <span id="estado-ms" class="pastilla">Multiespectral…</span>
+  </div>
+</header>
+
+<nav class="pestanas" role="tablist">
+  <button class="activa" data-pestana="clasificar" role="tab">Clasificar</button>
+  <button data-pestana="evaluar" role="tab">Evaluar modelos</button>
+  <button data-pestana="mosaico" role="tab">Mapa por celdas</button>
+  <button data-pestana="modelo" role="tab">Sobre los modelos</button>
+</nav>
+
+<main>
+  <div id="aviso" class="aviso oculto"></div>
+
+  <!-- ============ CLASIFICAR ============ -->
+  <section id="p-clasificar" class="pestana activa">
+    <div class="rejilla-2">
+      <div class="tarjeta">
+        <h2>1 · Elige una imagen</h2>
+        <label class="zona" id="zona">
+          <input type="file" id="archivo" accept="image/*,.tif,.tiff" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong>Arrastra una imagen aquí</strong>
+          <span>Foto JPG/PNG → modelo RGB · GeoTIFF de 13 bandas (EuroSAT_MS) → RGB y multiespectral</span>
+        </label>
+
+        <h3>O prueba con un ejemplo de EuroSAT</h3>
+        <div class="filtro-ejemplos" id="filtro-ejemplos">
+          <button class="activo" data-tipo="rgb">Fotos RGB</button>
+          <button data-tipo="ms">GeoTIFF 13 bandas</button>
+        </div>
+        <div id="ejemplos" class="ejemplos"></div>
+
+        <details class="opciones">
+          <summary>Opciones</summary>
+          <label>Umbral de confianza: <b id="txt-umbral">0.70</b>
+            <input type="range" id="umbral" min="0" max="0.99" step="0.01" value="0.7"></label>
+          <label class="check"><input type="checkbox" id="recortar" checked> Recortar al cuadrado central (no deforma la imagen)</label>
+        </details>
+      </div>
+
+      <div class="tarjeta">
+        <h2>2 · Resultado</h2>
+        <div id="vacio" class="vacio">
+          <p>Aquí aparecerá la clase que predice cada red, con la probabilidad de las 10 clases.</p>
+        </div>
+        <div id="resultado" class="oculto">
+          <div class="vistas" id="vistas"></div>
+          <div id="real" class="real oculto"></div>
+          <div id="tarjetas-perfil" class="tarjetas-perfil"></div>
+          <div id="acuerdo" class="acuerdo oculto"></div>
+          <div class="acciones" id="acciones-comparar"></div>
+          <div id="comparacion"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EVALUAR ============ -->
+  <section id="p-evaluar" class="pestana">
+    <div class="tarjeta">
+      <h2>Evaluar con un conjunto de imágenes</h2>
+      <p class="nota">Sube varias imágenes de EuroSAT. Si el nombre del archivo o de la carpeta trae la clase
+        (por ejemplo <code>Forest_12.tif</code> o <code>River/River_3.jpg</code>), la app compara contra la clase real y calcula
+        <b>exactitud, F1 macro y matriz de confusión</b>. Para el modelo multiespectral usa los <code>.tif</code> de EuroSAT_MS.</p>
+      <div class="fila-controles">
+        <label>Modelo
+          <select id="lote-perfil">
+            <option value="rgb">RGB (JPG/PNG)</option>
+            <option value="ms">Multiespectral + NDVI (GeoTIFF)</option>
+          </select>
+        </label>
+        <select id="lote-modelo" title="Archivo .tflite"></select>
+        <label class="boton"><input type="file" id="archivos-lote" accept="image/*,.tif,.tiff" multiple hidden>Elegir archivos…</label>
+        <label class="boton"><input type="file" id="carpeta-lote" webkitdirectory multiple hidden>Elegir carpeta…</label>
+        <button id="btn-csv" class="secundario" disabled>Descargar CSV</button>
+      </div>
+      <p id="info-lote" class="nota"></p>
+      <div id="eval" class="oculto">
+        <div class="kpis" id="kpis"></div>
+        <div class="rejilla-2 ajustada">
+          <div><h3>Por clase</h3><table class="tabla" id="tabla-clases"></table></div>
+          <div><h3>Matriz de confusión <span class="nota">(filas: real · columnas: predicha)</span></h3>
+            <div class="tabla-caja"><table class="matriz" id="matriz"></table></div></div>
+        </div>
+      </div>
+      <h3 id="titulo-detalle" class="oculto">Detalle</h3>
+      <div class="tabla-caja alta">
+        <table id="tabla-lote" class="tabla oculto">
+          <thead><tr><th>Archivo</th><th>Clase real</th><th>Predicha</th><th>Confianza</th><th>Estado</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MOSAICO ============ -->
+  <section id="p-mosaico" class="pestana">
+    <div class="tarjeta">
+      <h2>Mapa de cobertura por celdas</h2>
+      <p class="nota">Sube una imagen grande (satelital o de dron). Se divide en celdas cuadradas, cada celda se
+        clasifica por separado y se pinta con el color de su clase. <b>Escala:</b> en EuroSAT cada imagen de 64 px
+        cubre unos <b>640 m × 640 m</b>; el modelo acierta más si cada celda cubre una superficie parecida.
+        Con un GeoTIFF de 13 bandas puedes usar el modelo multiespectral.</p>
+      <div class="fila-controles">
+        <label class="boton"><input type="file" id="archivo-mosaico" accept="image/*,.tif,.tiff" hidden>Elegir imagen…</label>
+        <label>Modelo
+          <select id="mosaico-perfil">
+            <option value="rgb">RGB</option>
+            <option value="ms">Multiespectral + NDVI</option>
+          </select>
+        </label>
+        <label>Celda (px) <input type="number" id="tam-celda" value="64" min="8" max="2048" step="8"></label>
+        <label>Opacidad <input type="range" id="opacidad" min="0" max="1" step="0.05" value="0.55"></label>
+        <label class="check"><input type="checkbox" id="rejilla" checked> Rejilla</label>
+        <button id="btn-mosaico" class="primario" disabled>Clasificar celdas</button>
+      </div>
+      <div class="rejilla-mosaico">
+        <div class="lienzo-caja">
+          <canvas id="lienzo"></canvas>
+          <div id="tooltip" class="tooltip oculto"></div>
+          <div id="vacio-mosaico" class="vacio">Elige una imagen para empezar.</div>
+        </div>
+        <aside id="resumen-mosaico" class="resumen"></aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODELOS ============ -->
+  <section id="p-modelo" class="pestana">
+    <div class="rejilla-2">
+      <div class="tarjeta">
+        <h2>Modelos cargados</h2>
+        <div id="datos-modelos"></div>
+        <h3>Clases</h3>
+        <ul id="leyenda-clases" class="leyenda"></ul>
+        <button id="btn-recargar" class="secundario">Volver a leer la carpeta modelos/</button>
+      </div>
+      <div class="tarjeta">
+        <h2>Arquitectura de la CNN base</h2>
+        <p class="nota">La misma red para los dos perfiles; solo cambia el número de canales de entrada
+          (<b>3</b> en RGB, <b>6</b> en multiespectral: B4, B5, B6, B7, B8 y NDVI), lo que cambia los parámetros de la primera capa.</p>
+        <table class="tabla arq">
+          <thead><tr><th>Capa</th><th>Salida</th><th>Parám. RGB</th><th>Parám. MS</th></tr></thead>
+          <tbody>
+            <tr><td>Entrada</td><td>64×64×3 · 64×64×6</td><td>0</td><td>0</td></tr>
+            <tr><td>Normalización</td><td>igual</td><td>0 (÷255)</td><td>13 (media y var.)</td></tr>
+            <tr><td>Conv2D 16, 3×3 + ReLU</td><td>62×62×16</td><td>448</td><td>880</td></tr>
+            <tr><td>MaxPooling 2×2</td><td>31×31×16</td><td>0</td><td>0</td></tr>
+            <tr><td>Conv2D 32, 3×3 + ReLU</td><td>29×29×32</td><td>4 640</td><td>4 640</td></tr>
+            <tr><td>MaxPooling 2×2</td><td>14×14×32</td><td>0</td><td>0</td></tr>
+            <tr><td>Conv2D 64, 3×3 + ReLU</td><td>12×12×64</td><td>18 496</td><td>18 496</td></tr>
+            <tr><td>MaxPooling 2×2</td><td>6×6×64</td><td>0</td><td>0</td></tr>
+            <tr><td>GlobalAveragePooling</td><td>64</td><td>0</td><td>0</td></tr>
+            <tr><td>Dropout 0.3</td><td>64</td><td>0</td><td>0</td></tr>
+            <tr><td>Dense 10 + softmax</td><td>10</td><td>650</td><td>650</td></tr>
+            <tr class="total"><td>Total entrenables</td><td></td><td>24 234</td><td>24 666</td></tr>
+          </tbody>
+        </table>
+        <h3>Dónde se usa cada modelo</h3>
+        <ul class="lista">
+          <li><b>App móvil:</b> modelo RGB, porque las imágenes del mapa satelital que usa el teléfono solo traen rojo, verde y azul.</li>
+          <li><b>Colab y esta app web:</b> modelo multiespectral, que usa el borde rojo (B5–B7), el infrarrojo cercano (B8) y el NDVI.</li>
+        </ul>
+        <h3>Limitaciones</h3>
+        <ul class="lista">
+          <li>Se entrenó con imágenes de <b>Europa</b>: los cultivos, los suelos y los colores de la Huasteca Potosina son distintos.</li>
+          <li>La escala importa: una foto de celular o de dron muy cercana no se parece a un píxel de 10 m de Sentinel-2.</li>
+          <li>Bajo el umbral, la app responde <b>"no concluyente"</b> en lugar de dar una clase con poca confianza.</li>
+        </ul>
+        <p class="nota">Documentación de la API: <a href="/docs" target="_blank">/docs</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>Datos: EuroSAT (Helber et al., 2019, licencia MIT) · Modelos: CNN base entrenada en el notebook PI_Tema5_EuroSAT</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
