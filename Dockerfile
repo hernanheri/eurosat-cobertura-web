@@ -13,13 +13,13 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 # Código, interfaz, modelos .tflite y ejemplos
-COPY app.py ./
+COPY app.py historial.py ./
 COPY static ./static
 COPY modelos ./modelos
 COPY ejemplos ./ejemplos
 
 # Usuario sin privilegios
-RUN useradd --create-home app && chown -R app /app
+RUN useradd --create-home app && mkdir -p /app/datos && chown -R app /app
 USER app
 
 EXPOSE 8000
