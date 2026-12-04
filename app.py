@@ -569,7 +569,7 @@ def ver_resultados(parcela: str | None = None, dispositivo: str | None = None,
     filas = historial.listar(parcela, dispositivo, desde, hasta, max(1, min(limite, 5000)))
     resumen = {}
     for f in filas:
-        k = f["clase_es"] if f["concluyente"] is not False else "No concluyente"
+        k = (f["clase_es"] or f["clase"]) if f["concluyente"] is not False else "No concluyente"
         resumen[k] = resumen.get(k, 0) + 1
     return {"total": len(filas), "resumen": resumen,
             "dispositivos": sorted({f["dispositivo"] for f in filas if f["dispositivo"]}),
