@@ -62,8 +62,9 @@ de esta computadora.
 
 ## Poner los modelos de Colab
 
-1. En Colab (Entorno de ejecución → Cambiar tipo → **GPU T4**) ejecuta, en este orden, las secciones del
-   notebook y las celdas de `notebook/`:
+1. Abre en Colab **`notebook/PI_Tema5_EuroSAT_completo.ipynb`** (Archivo → Subir notebook), elige
+   **GPU T4** (Entorno de ejecución → Cambiar tipo) y pulsa **Ejecutar todas**. Ya trae todas las secciones en
+   este orden (los `.py` de `notebook/` son las mismas celdas sueltas):
 
    | Orden | Archivo | Qué hace |
    |---|---|---|
@@ -77,9 +78,7 @@ de esta computadora.
    | 6 | `seccion6_multiespectral.py` | modelo multiespectral + NDVI |
    | 7 | `seccion7_sesgos_gradcam.py` | imágenes de campo, mitigación por color, Grad-CAM, tarjeta del modelo y `entrega_colab.zip` |
 
-   Pega cada archivo en celdas nuevas al final del notebook; las líneas `# %%` marcan dónde empieza cada
-   celda y `# %% [markdown]` las celdas de texto.
-2. La última celda crea `modelos.zip`. Descárgalo y descomprímelo dentro de la carpeta `modelos/` de esta app.
+2. La última celda crea `entrega_colab.zip`. Descárgalo y descomprímelo dentro de la carpeta `modelos/` de esta app.
    Debe quedar así:
    ```
    modelos/config.json        modelos/modelo.tflite      modelos/modelo_q.tflite    modelos/modelo_base.tflite
