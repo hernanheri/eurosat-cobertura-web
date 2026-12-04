@@ -1,0 +1,15 @@
+archivo,clase,lat,lon,lugar,fuente,etiqueta
+campo_01_Residential.png,Residential,21.987,-99.011,Centro de Ciudad Valles,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_02_AnnualCrop.png,AnnualCrop,21.9673,-99.0301,Parcelas al suroeste de Ciudad Valles,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_03_Forest.png,Forest,21.95,-99.15,Sierra al oeste de Ciudad Valles,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_04_AnnualCrop.png,AnnualCrop,21.98,-98.75,Parcelas en la zona de Tamuín,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_05_AnnualCrop.png,AnnualCrop,22.2,-98.38,Parcelas alargadas en la zona de Ébano (posible caña o sorgo),"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_06_Highway.png,Highway,21.93,-99.0,"Carretera entre matorral, sur de Ciudad Valles","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_07_Pasture.png,Pasture,21.85,-98.95,"Potrero junto a un río, sur de Ciudad Valles","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_08_SeaLake.png,SeaLake,22.36,-97.95,"Laguna con vegetación acuática, Huasteca tamaulipeca","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_09_AnnualCrop.png,AnnualCrop,22.1,-98.6,Parcela en barbecho con canal de riego,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_10_Forest.png,Forest,22.05,-98.9,Selva al norte de Ciudad Valles,"Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_11_River.png,River,21.9905,-98.7775,"Río entre parcelas, zona de Tamuín","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_12_Pasture.png,Pasture,22.15,-98.45,"Potreros con cercas vivas, zona de Ébano","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_13_HerbaceousVegetation.png,HerbaceousVegetation,22.3,-98.7,"Matorral seco, norte de Tamuín","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar
+campo_14_Forest.png,Forest,21.94,-99.06,"Borde de selva y parcela, oeste de Ciudad Valles","Sentinel-2 cloudless 2025 (EOX), recorte 640 m, zoom 14",propuesta por interpretación visual; verificar

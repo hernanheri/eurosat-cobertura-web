@@ -3,7 +3,7 @@
 
 Pégalas en Colab después de la sección 5b (CNN mejorada). Usan variables de las secciones anteriores:
 SEMILLA, EPOCAS, LOTE, TAM, CLASES, CLASES_ES, N_CLASES, rutas, y, aumento, preparar, TiempoPorEpoca,
-y UMBRAL; y de la sección 5b: ARQ_FINAL, construir_cnn_mejorada y pred_final (predicciones del
+y UMBRAL; y de la sección 5b o 5c: ARQ_FINAL, construir_cnn_mejorada y pred_final (predicciones del
 modelo RGB elegido). El multiespectral usa la MISMA arquitectura que el RGB elegido, para comparar justo.
 
 Genera en modelos/:  modelo_ms.tflite, modelo_ms_q.tflite y config_ms.json  → van a la app web
@@ -95,18 +95,20 @@ def construir_cnn_ms(canales=6):
 
 tf.random.set_seed(SEMILLA)
 # Misma arquitectura que el modelo RGB que ganó en la sección 5b, con 6 canales de entrada
-cnn_ms = construir_cnn_mejorada(6) if ARQ_FINAL == "mejorada" else construir_cnn_ms()
+# MobileNetV2 trae pesos de ImageNet para 3 canales: con 6 canales se usa la CNN mejorada
+ARQ_MS = "mejorada" if ARQ_FINAL in ("mejorada", "mobilenet") else "base"
+cnn_ms = construir_cnn_mejorada(6) if ARQ_MS == "mejorada" else construir_cnn_ms()
 modelo_ms = keras.Sequential([layers.Input((TAM, TAM, 6)), normalizador, cnn_ms], name="modelo_ms")
 modelo_ms.summary()
 
 modelo_ms.compile(optimizer=keras.optimizers.Adam(1e-3),
                   loss="sparse_categorical_crossentropy", metrics=["accuracy"])
 reloj_ms = TiempoPorEpoca()
-epocas_ms = EPOCAS_MEJ if ARQ_FINAL == "mejorada" else EPOCAS      # mismas condiciones que el RGB elegido
-cb = [reloj_ms, keras.callbacks.EarlyStopping(monitor="val_loss", patience=6 if ARQ_FINAL == "mejorada" else 4,
+epocas_ms = EPOCAS_MEJ if ARQ_MS == "mejorada" else EPOCAS      # mismas condiciones que el RGB elegido
+cb = [reloj_ms, keras.callbacks.EarlyStopping(monitor="val_loss", patience=6 if ARQ_MS == "mejorada" else 4,
                                               restore_best_weights=True,
-                                              start_from_epoch=5 if ARQ_FINAL == "mejorada" else 0)]
-if ARQ_FINAL == "mejorada":
+                                              start_from_epoch=5 if ARQ_MS == "mejorada" else 0)]
+if ARQ_MS == "mejorada":
     cb.append(keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=2, min_lr=1e-5))
 hist_ms = modelo_ms.fit(dsm_ent, validation_data=dsm_val, epochs=epocas_ms, verbose=2, callbacks=cb)
 
@@ -114,13 +116,15 @@ hist_ms = modelo_ms.fit(dsm_ent, validation_data=dsm_val, epochs=epocas_ms, verb
 prob_ms = modelo_ms.predict(dsm_pru, verbose=0)
 pred_ms = prob_ms.argmax(1)
 exact_ms, f1_ms = (pred_ms == y_pru).mean(), f1_score(y_pru, pred_ms, average="macro")
-exact_rgb, f1_rgb = (pred_final == y_pru).mean(), f1_score(y_pru, pred_final, average="macro")
+# Comparación justa: el RGB con la MISMA arquitectura que el multiespectral
+pred_rgb_cmp = pred_mej if ARQ_MS == "mejorada" else pred_pru
+exact_rgb, f1_rgb = (pred_rgb_cmp == y_pru).mean(), f1_score(y_pru, pred_rgb_cmp, average="macro")
 print(f"RGB             exactitud {exact_rgb:.4f} | F1 macro {f1_rgb:.4f}")
 print(f"Multiespectral  exactitud {exact_ms:.4f} | F1 macro {f1_ms:.4f}\n")
 print(classification_report(y_pru, pred_ms, target_names=nombres, digits=3))
 
 # F1 por clase: RGB contra multiespectral
-f1c_rgb, f1c_ms = f1_score(y_pru, pred_final, average=None), f1_score(y_pru, pred_ms, average=None)
+f1c_rgb, f1c_ms = f1_score(y_pru, pred_rgb_cmp, average=None), f1_score(y_pru, pred_ms, average=None)
 pos = np.arange(N_CLASES)
 plt.figure(figsize=(9, 3.8))
 plt.bar(pos - .2, f1c_rgb, .4, label="RGB", color="#9AA5A0")
@@ -129,7 +133,7 @@ plt.xticks(pos, nombres, rotation=40, ha="right"); plt.ylim(0.5, 1); plt.ylabel(
 plt.title("F1 por clase: RGB contra multiespectral"); plt.legend(); plt.tight_layout(); plt.show()
 ia, ip = CLASES.index("AnnualCrop"), CLASES.index("PermanentCrop")
 print("Cultivo anual (maíz) confundido con cultivo permanente (caña) y al revés:")
-for nom, pr in (("RGB", pred_final), ("Multiespectral", pred_ms)):
+for nom, pr in (("RGB", pred_rgb_cmp), ("Multiespectral", pred_ms)):
     print(f"  {nom:15s} anual→permanente {((y_pru == ia) & (pr == ip)).sum():3d} | "
           f"permanente→anual {((y_pru == ip) & (pr == ia)).sum():3d}")
 
@@ -146,7 +150,7 @@ conv_ms.optimizations = [tf.lite.Optimize.DEFAULT]
 open("modelos/modelo_ms_q.tflite", "wb").write(conv_ms.convert())
 config_ms = {
     "modelo": "modelo_ms.tflite", "modelos_comparar": ["modelo_ms.tflite", "modelo_ms_q.tflite"],
-    "nombre": f"CNN {ARQ_FINAL} multiespectral EuroSAT (B4, B5, B6, B7, B8 + NDVI)",
+    "nombre": f"CNN {ARQ_MS} multiespectral EuroSAT (B4, B5, B6, B7, B8 + NDVI)",
     "clases": CLASES, "clases_es": [CLASES_ES[c] for c in CLASES], "tam_imagen": TAM,
     "bandas": [BANDAS_S2[i] for i in INDICES_MS], "indices_bandas": INDICES_MS,
     "ndvi": {"nir": NIR, "rojo": ROJO},

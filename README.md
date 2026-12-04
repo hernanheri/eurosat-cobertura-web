@@ -10,10 +10,13 @@ Proyecto integrador · Tema 5 · TecNM. Aplicación web que usa los modelos expo
 
 ## Qué hace
 
-- **Clasificar:** arrastra una imagen o elige un ejemplo. Muestra la clase, la confianza contra el umbral
+- **Diagnóstico:** arrastra una imagen o elige un ejemplo. Muestra la clase, la confianza contra el umbral
   ("no concluyente" si queda por debajo) y la probabilidad de las 10 clases. Con un `.tif` de 13 bandas
   clasifica con **los dos modelos a la vez** (RGB en color verdadero y multiespectral), muestra el mapa de
   **NDVI** y dice si coinciden. Botón para comparar el modelo normal contra el cuantizado (tamaño y tiempo).
+- **Historial:** junta los diagnósticos guardados desde la web y desde el teléfono (sincronización diferida).
+  Filtra por parcela, dispositivo y fechas; muestra el resumen por clase y por parcela, se actualiza cada 10 s
+  y exporta CSV. En Render el disco es temporal: el historial se borra cuando el servicio se reinicia.
 - **Evaluar modelos:** sube muchos archivos o una carpeta de EuroSAT (`Forest_12.tif`, `River/River_3.jpg`).
   Como el nombre trae la clase real, calcula **exactitud, F1 macro, precisión/recall por clase, matriz de
   confusión** y la exactitud con umbral. Descarga los resultados en CSV.
@@ -59,12 +62,20 @@ de esta computadora.
 
 ## Poner los modelos de Colab
 
-1. En Colab (Entorno de ejecución → Cambiar tipo → **GPU T4**) ejecuta, en este orden:
-   - secciones 1 a 5 del notebook (CNN base, exportación y sesgos);
-   - **sección 5b**, `notebook/seccion5b_cnn_mejorada.py`: entrena la CNN mejorada, la compara con la base y
-     exporta la mejor como `modelo.tflite` (la base queda como `modelo_base.tflite`);
-   - **sección 6**, `notebook/seccion6_multiespectral.py`: modelo multiespectral con la misma arquitectura
-     que ganó en la 5b.
+1. En Colab (Entorno de ejecución → Cambiar tipo → **GPU T4**) ejecuta, en este orden, las secciones del
+   notebook y las celdas de `notebook/`:
+
+   | Orden | Archivo | Qué hace |
+   |---|---|---|
+   | 1–2 | notebook base | datos, CNN base en Keras y PyTorch |
+   | 2b | `seccion2b_componentes_tolerancia.py` | quita componentes (pooling, filtros, dropout, aumento), aciertos/errores con mapas de activación, criterios de aceptación y pruebas de tolerancia |
+   | 3 | notebook base | entrenamiento y métricas |
+   | 3b | `seccion3b_tiempos_cpu_gpu.py` | segundos por época CPU vs GPU en Keras y PyTorch |
+   | 4–5 | notebook base | exportación y sesgos |
+   | 5b | `seccion5b_cnn_mejorada.py` | CNN mejorada contra la base |
+   | 5c | `seccion5c_transferencia.py` | MobileNetV2 (transferencia), tabla de 3 modelos y exportación del mejor |
+   | 6 | `seccion6_multiespectral.py` | modelo multiespectral + NDVI |
+   | 7 | `seccion7_sesgos_gradcam.py` | imágenes de campo, mitigación por color, Grad-CAM, tarjeta del modelo y `entrega_colab.zip` |
 
    Pega cada archivo en celdas nuevas al final del notebook; las líneas `# %%` marcan dónde empieza cada
    celda y `# %% [markdown]` las celdas de texto.
@@ -83,6 +94,17 @@ Si falta el multiespectral, la app funciona solo con el RGB y avisa arriba qué 
 > "PRUEBA LOCAL". Reemplázalos con los tuyos antes de entregar.
 
 ## API
+
+Rutas que piden los lineamientos (documentadas en `/docs`):
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /salud` | Estado del servicio, versión, modelos cargados y diagnósticos guardados |
+| `POST /predecir` | `archivo` (+ `umbral`, `perfil`, `parcela`, `guardar`) → diagnóstico, confianza, "No concluyente" bajo el umbral, tiempos |
+| `POST /resultados` | Uno o varios diagnósticos en JSON (el teléfono los manda al recuperar red); no duplica por `id` |
+| `GET /resultados` | Historial con filtros `parcela`, `dispositivo`, `desde`, `hasta`, `limite` y resumen por clase |
+
+Rutas internas de la página:
 
 | Ruta | Qué hace |
 |---|---|
@@ -109,7 +131,11 @@ app.py              API FastAPI + servidor de la página
 static/             interfaz (HTML, CSS, JS sin CDNs)
 modelos/            config.json, config_ms.json y los .tflite
 ejemplos/           imágenes de EuroSAT para probar (.jpg RGB y .tif de 13 bandas)
-notebook/           celdas de Colab: 5b (CNN mejorada) y 6 (multiespectral)
+historial.py        historial SQLite (datos/historial.db)
+notebook/           celdas de Colab 2b, 3b, 5b, 5c, 6 y 7
+src/                módulos reutilizables (datos, modelo, entrenar, evaluar)
+campo/              imágenes de campo (EOX Sentinel-2 cloudless) con etiquetas.csv
+mediciones/         CSV de tiempos y métricas que genera Colab
 pruebas.py          pruebas de la API
 Dockerfile          imagen del contenedor
 render.yaml         despliegue en Render
@@ -120,3 +146,14 @@ render.yaml         despliegue en Render
 ```bash
 .venv/bin/python pruebas.py
 ```
+
+## Declaración de uso de IA
+
+| Herramienta | Modelo | Dónde se usó | Para qué | % aprox. |
+|---|---|---|---|---|
+| Claude Code (Anthropic) | Claude Opus | `app.py`, `historial.py`, `static/`, `Dockerfile`, `render.yaml`, `pruebas.py` | generar y depurar código de la app web, API y despliegue | _por definir_ |
+| Claude Code (Anthropic) | Claude Opus | `notebook/` (2b, 3b, 5b, 5c, 6, 7), `src/` | celdas de experimentos, mediciones, transferencia, Grad-CAM | _por definir_ |
+| Claude Code (Anthropic) | Claude Opus | `campo/` | recorte de teselas y propuesta de etiquetas (verificadas por el equipo) | _por definir_ |
+
+Evidencia: historial de commits de este repositorio. Todo el código fue revisado, ejecutado y probado por el
+equipo; las decisiones de diseño, la interpretación de resultados y la Parte A son propias.
